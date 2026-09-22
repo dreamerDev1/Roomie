@@ -1,2 +1,2 @@
 # Roomie
-Mixed Reality for Meta Quest 3
+MR-game for Meta Quest 3
