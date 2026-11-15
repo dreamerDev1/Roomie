@@ -2,11 +2,12 @@ using System.Collections;
 using UnityEngine;
 
 // Модуль «Поведение панды»: простая машина состояний.
-// Панда гуляет по полу на четырёх лапах, исследует мебель, ест бамбук, спит, радуется, когда её гладят, и приходит, когда зовут.
+// Панда гуляет по полу на четырёх лапах, исследует мебель, запрыгивает на кровать, диван или стол,
+// ест бамбук, спит, радуется, когда её гладят, и приходит, когда зовут.
 // Что делать дальше, она решает по своим потребностям (PandaNeeds).
 public class PandaBrain : MonoBehaviour
 {
-    public enum State { Waiting, Idle, Walk, Sniff, Eat, Sleep, Happy, Beg }
+    public enum State { Waiting, Idle, Walk, Sniff, Eat, Sleep, Happy, Beg, Jump }
 
     [SerializeField] private RoomScanner room;
     [SerializeField] private PandaNeeds needs;
@@ -20,6 +21,16 @@ public class PandaBrain : MonoBehaviour
     [SerializeField] private float turnSpeed = 240f;    // градусов в секунду
     [SerializeField] private float bodyRadius = 0.15f;
 
+    [Header("Темп (сколько секунд держится состояние)")]
+    [SerializeField] private Vector2 idleTime = new Vector2(4f, 8f);   // отдыхает от и до, потом решает, что делать
+    [SerializeField] private float happyTime = 3f;
+    [SerializeField] private float sniffTime = 4.5f;
+
+    [Header("Прыжки на мебель")]
+    [SerializeField] private float jumpChance = 0.6f;   // насколько часто запрыгивает на мебель, которую обнюхала
+    [SerializeField] private float climbChance = 0.3f;  // насколько часто сама идёт к кровати/дивану/столу, чтобы на них залезть
+    [SerializeField] private float jumpTime = 0.6f;     // сколько длится прыжок, с
+
     public State Current { get; private set; } = State.Waiting;
     public string Status { get; private set; } = "Ищет комнату…";
 
@@ -27,7 +38,11 @@ public class PandaBrain : MonoBehaviour
     private RoomScanner.Place _targetPlace;
     private bool _goingToBowl, _goingToPlayer;
     private bool _standUp, _idleSit, _moving;
-    private float _stateTime;
+    private float _stateTime, _idleFor;
+    private RoomScanner.Place _topPlace, _sleepPlace, _climbPlace;   // на какой мебели сидит / где будет спать / куда хочет залезть
+    private bool _onTop, _jumpUp, _sleepAfterJump, _walkAfterJump, _climbAfterWalk;
+    private Vector3 _jumpFrom, _jumpTo, _walkTarget;
+    private string _walkStatus;
     private Vector3 _visualRest;
     private Quaternion _visualRestRot;
 
@@ -47,6 +62,8 @@ public class PandaBrain : MonoBehaviour
     {
         Vector3 p = room.PointNearPlayer(1.0f);
         transform.position = p;
+        _onTop = false;
+        _topPlace = null;
         Vector3 toPlayer = room.PointNearPlayer(0f) - p;
         if (toPlayer.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(toPlayer);
         SetVisible(true);
@@ -57,18 +74,21 @@ public class PandaBrain : MonoBehaviour
     {
         if (Current == State.Waiting) return;
         _stateTime += Time.deltaTime;
-        KeepOnFloor();
+        if (Current != State.Jump) KeepOnFloor();
 
         switch (Current)
         {
             case State.Idle:
-                if (_stateTime > Random.Range(2f, 4f)) Decide();
+                if (_stateTime > _idleFor) Decide();
                 break;
             case State.Walk:
                 WalkStep();
                 break;
+            case State.Jump:
+                JumpStep();
+                break;
             case State.Sniff:
-                if (_stateTime > 3f) FinishSniff();
+                if (_stateTime > sniffTime) FinishSniff();
                 break;
             case State.Eat:
                 if (!bowl.HasFood) { Enter(State.Happy, "Вкусно!"); break; }
@@ -80,12 +100,12 @@ public class PandaBrain : MonoBehaviour
                 break;
             case State.Happy:
                 if (_standUp) FacePlayer();
-                if (_stateTime > (_standUp ? 3.5f : 1.6f)) Enter(State.Idle, "Отдыхает");
+                if (_stateTime > (_standUp ? happyTime + 1.5f : happyTime)) Enter(State.Idle, "Отдыхает");
                 break;
             case State.Beg:
                 FacePlayer();
                 if (bowl.HasFood) GoToBowl();
-                else if (_stateTime > 6f) Enter(State.Idle, "Ждёт еду");
+                else if (_stateTime > 8f) Enter(State.Idle, "Ждёт еду");
                 break;
         }
         AnimateBody();
@@ -97,6 +117,13 @@ public class PandaBrain : MonoBehaviour
     private void Decide()
     {
         if (needs.Tired) { GoToSleep(); return; }
+        // Сидит на мебели: иногда остаётся ещё посидеть, иначе спрыгивает
+        if (_onTop)
+        {
+            if (!needs.Hungry && Random.value < 0.4f) { Enter(State.Idle, "Сидит: " + _topPlace.Name); return; }
+            JumpDown("Спрыгивает");
+            return;
+        }
         if (needs.Hungry)
         {
             if (bowl.HasFood) GoToBowl();
@@ -111,6 +138,17 @@ public class PandaBrain : MonoBehaviour
             FacePlayer();
             Enter(State.Happy, "Встала посмотреть на тебя");
             _standUp = true;
+            return;
+        }
+
+        // Иногда идёт к низкой мебели, чтобы на неё запрыгнуть
+        var climbable = room.Places.FindAll(p => p.CanJump);
+        if (climbable.Count > 0 && Random.value < climbChance)
+        {
+            _climbPlace = climbable[Random.Range(0, climbable.Count)];
+            _targetPlace = null;
+            WalkTo(_climbPlace.Spot, "Хочет залезть: " + _climbPlace.Name);
+            _climbAfterWalk = true;
             return;
         }
 
@@ -144,15 +182,16 @@ public class PandaBrain : MonoBehaviour
     private void GoToSleep()
     {
         var bed = room.Places.Find(p => p.Label == "Bed" || p.Label == "Couch");
-        if (bed != null && Vector3.Distance(transform.position, bed.Spot) > 0.3f)
+        if (_onTop || bed == null)
         {
-            _targetPlace = null;
-            WalkTo(bed.Spot, "Идёт спать: " + bed.Name);
-            _sleepAfterWalk = true;
+            needs.Sleeping = true;
+            Enter(State.Sleep, "Спит");
             return;
         }
-        needs.Sleeping = true;
-        Enter(State.Sleep, "Спит");
+        _sleepPlace = bed;
+        _targetPlace = null;
+        WalkTo(bed.Spot, "Идёт спать: " + bed.Name);
+        _sleepAfterWalk = true;
     }
     private bool _sleepAfterWalk;
 
@@ -188,6 +227,15 @@ public class PandaBrain : MonoBehaviour
     private void WalkTo(Vector3 target, string status)
     {
         target.y = room.FloorY;
+        // Сидит на мебели — сначала спрыгивает, потом идёт
+        if (_onTop)
+        {
+            _walkAfterJump = true;
+            _walkTarget = target;
+            _walkStatus = status;
+            JumpDown("Спрыгивает");
+            return;
+        }
         _target = target;
         Enter(State.Walk, status);
     }
@@ -202,9 +250,10 @@ public class PandaBrain : MonoBehaviour
         Quaternion look = Quaternion.LookRotation(to.normalized);
         transform.rotation = Quaternion.RotateTowards(transform.rotation, look, turnSpeed * Time.deltaTime);
 
-        // Впереди мебель или стена — ищем другую дорогу
+        // Впереди мебель (из скана комнаты) или стена — ищем другую дорогу
         Vector3 eye = transform.position + Vector3.up * 0.2f;
-        if (Physics.SphereCast(eye, bodyRadius * 0.6f, transform.forward, out RaycastHit hit, bodyRadius + 0.1f,
+        bool furniture = room.InFurniture(transform.position + transform.forward * (bodyRadius + 0.05f), 0f);
+        if (furniture || Physics.SphereCast(eye, bodyRadius * 0.6f, transform.forward, out RaycastHit hit, bodyRadius + 0.1f,
                 ~0, QueryTriggerInteraction.Ignore) && !hit.transform.IsChildOf(transform))
         {
             if (_stateTime > 1f) Enter(State.Idle, "Обходит препятствие");
@@ -224,30 +273,81 @@ public class PandaBrain : MonoBehaviour
     {
         if (_goingToBowl) { _goingToBowl = false; FaceTo(bowl.transform.position); Enter(State.Eat, "Ест бамбук"); return; }
         if (_goingToPlayer) { _goingToPlayer = false; FacePlayer(); Enter(needs.Hungry ? State.Beg : State.Happy, needs.Hungry ? "Просит есть" : "Рада тебя видеть"); return; }
-        if (_sleepAfterWalk) { _sleepAfterWalk = false; needs.Sleeping = true; Enter(State.Sleep, "Спит"); return; }
+        if (_sleepAfterWalk)
+        {
+            _sleepAfterWalk = false;
+            if (_sleepPlace != null && _sleepPlace.CanJump) { JumpUp(_sleepPlace); _sleepAfterJump = true; return; }   // спать — на кровать
+            needs.Sleeping = true;
+            Enter(State.Sleep, "Спит");
+            return;
+        }
+        if (_climbAfterWalk) { _climbAfterWalk = false; JumpUp(_climbPlace); return; }
         if (_targetPlace != null) { FaceTo(_targetPlace.LookAt); Enter(State.Sniff, "Принюхивается: " + _targetPlace.Name); return; }
         Enter(State.Idle, "Отдыхает");
     }
 
     private void FinishSniff()
     {
-        if (_targetPlace != null && !save.IsDiscovered(_targetPlace.Label))
+        var place = _targetPlace;
+        _targetPlace = null;
+        if (place != null && !save.IsDiscovered(place.Label))
         {
-            save.Discover(_targetPlace.Label);
+            save.Discover(place.Label);
             needs.Discover();
-            _targetPlace = null;
+            if (place.CanJump && Random.value < jumpChance) { JumpUp(place); return; }   // нашла — и сразу залезла
             Enter(State.Happy, "Нашла новое место!");
             return;
         }
-        _targetPlace = null;
+        // Обнюхала низкую мебель — иногда запрыгивает на неё
+        if (place != null && place.CanJump && Random.value < jumpChance) { JumpUp(place); return; }
         Enter(State.Idle, "Отдыхает");
+    }
+
+    // ---------- Прыжки на мебель ----------
+
+    private void JumpUp(RoomScanner.Place place)
+    {
+        _topPlace = place;
+        StartJump(place.Top, true, "Запрыгивает: " + place.Name);
+    }
+
+    private void JumpDown(string status)
+    {
+        Vector3 to = _topPlace != null ? _topPlace.Spot : transform.position;
+        to.y = room.FloorY;
+        StartJump(to, false, status);
+    }
+
+    private void StartJump(Vector3 to, bool up, string status)
+    {
+        _jumpFrom = transform.position;
+        _jumpTo = to;
+        _jumpUp = up;
+        FaceTo(to);
+        Enter(State.Jump, status);
+    }
+
+    // Прыжок по дуге: от точки к точке за jumpTime секунд
+    private void JumpStep()
+    {
+        float t = Mathf.Clamp01(_stateTime / jumpTime);
+        float arc = 4f * t * (1f - t) * (Mathf.Abs(_jumpTo.y - _jumpFrom.y) * 0.5f + 0.2f);
+        transform.position = Vector3.Lerp(_jumpFrom, _jumpTo, t) + Vector3.up * arc;
+        if (t < 1f) return;
+
+        _onTop = _jumpUp;
+        if (!_onTop) _topPlace = null;
+        if (_sleepAfterJump) { _sleepAfterJump = false; needs.Sleeping = true; Enter(State.Sleep, "Спит: " + _topPlace?.Name); return; }
+        if (_walkAfterJump) { _walkAfterJump = false; _target = _walkTarget; Enter(State.Walk, _walkStatus); return; }
+        Enter(State.Idle, _onTop ? "Сидит: " + _topPlace.Name : "Отдыхает");
     }
 
     // ---------- Вспомогательное ----------
 
     private void Enter(State state, string status)
     {
-        if (state != State.Walk) _goingToBowl = _goingToPlayer = _sleepAfterWalk = false;
+        // Флаги «куда идёт» живут, пока она идёт или прыгает
+        if (state != State.Walk && state != State.Jump) _goingToBowl = _goingToPlayer = _sleepAfterWalk = _sleepAfterJump = _walkAfterJump = _climbAfterWalk = false;
         Current = state;
         Status = status;
         _stateTime = 0f;
@@ -255,12 +355,13 @@ public class PandaBrain : MonoBehaviour
         // Подошла к игроку (или её гладят) — иногда встаёт на задние лапы; просит еду всегда стоя
         _standUp = state == State.Beg || (state == State.Happy && NearPlayer(1.3f) && Random.value < 0.55f);
         _idleSit = state == State.Idle && Random.value < 0.35f;
+        _idleFor = Random.Range(idleTime.x, idleTime.y);
     }
 
     private void KeepOnFloor()
     {
         Vector3 p = transform.position;
-        p.y = room.FloorY;
+        p.y = _onTop && _topPlace != null ? _topPlace.Top.y : room.FloorY;   // на мебели — высота её верха
         transform.position = p;
     }
 
@@ -277,7 +378,7 @@ public class PandaBrain : MonoBehaviour
         if (body == null) return;
         bool stand = _standUp && (Current == State.Happy || Current == State.Beg);
         bool sitting = Current == State.Eat || (Current == State.Idle && _idleSit);
-        body.quad = stand || sitting || Current == State.Sleep ? 0f : 1f;
+        body.quad = stand || sitting ? 0f : 1f;          // спит тоже «на четырёх лапах» — лёжа на животе
         body.sit = sitting ? 1f : 0f;
         body.armsUp = stand ? 1f : 0f;
         body.headDown = Current == State.Sniff ? 1f : 0f;
@@ -285,8 +386,8 @@ public class PandaBrain : MonoBehaviour
         body.hold = Current == State.Eat ? 1f : 0f;
         body.foodLeft = bowl.Amount;
         body.tailWag = Current == State.Happy || Current == State.Beg ? 1f : 0f;
+        body.curl = Current == State.Sleep ? 1f : 0f;     // спит клубком
         body.speed = Current == State.Walk && _moving ? walkSpeed : 0f;
-        body.grounded = Current != State.Sleep;
     }
 
     private void FacePlayer() => FaceTo(room.PointNearPlayer(0f));
@@ -326,9 +427,7 @@ public class PandaBrain : MonoBehaviour
                 tilt = Quaternion.Euler(0f, Mathf.Sin(t * 3f) * 15f, 0f);
                 break;
             case State.Sleep:
-                tilt = Quaternion.Euler(0f, 0f, 75f);
-                offset.y = -0.05f;
-                scale = Vector3.one * (1f + Mathf.Sin(t * 1.5f) * 0.02f);
+                scale = Vector3.one * (1f + Mathf.Sin(t * 1.5f) * 0.015f);   // дышит; позу клубком делает PandaBody
                 break;
             case State.Beg:
                 offset.y = Mathf.Abs(Mathf.Sin(t * 4f)) * 0.03f;

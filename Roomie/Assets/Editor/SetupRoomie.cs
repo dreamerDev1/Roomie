@@ -19,6 +19,7 @@ public static class SetupRoomie
     const string GenDir = "Assets/Panda/Generated/";
     const string FoodDir = "Assets/Food/";
     const float PandaHeight = 0.5f;   // м
+    const string MusicPath = "Assets/Audio/FriendsAndBenefits.mp3";
 
     [MenuItem("Tools/Roomie/Build Scene")]
     public static void Build()
@@ -79,10 +80,43 @@ public static class SetupRoomie
         Set(input, "reticle", reticle);
 
         CreatePanel(left, cam, needs, brain, room, save);
+        AddMusic();
 
         EditorSceneManager.SaveScene(scene, ScenePath);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
         Debug.Log($"[Roomie] Сцена собрана: {ScenePath}. Контроллеры: правый {(right != null ? right.name : "НЕТ")}, левый {(left != null ? left.name : "НЕТ")}, камера {(cam != null ? cam.name : "НЕТ")}");
+    }
+
+    // Tools → Roomie → Add Music: в открытую сцену — фоновую мелодию
+    [MenuItem("Tools/Roomie/Add Music")]
+    public static void AddMusicToScene()
+    {
+        var scene = SceneManager.GetActiveScene();
+        AddMusic();
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene);
+    }
+
+    static void AddMusic()
+    {
+        // Музыка: длинный трек не грузим в память целиком, а проигрываем потоком
+        if (AssetImporter.GetAtPath(MusicPath) is AudioImporter ai && ai.defaultSampleSettings.loadType != AudioClipLoadType.Streaming)
+        {
+            var settings = ai.defaultSampleSettings;
+            settings.loadType = AudioClipLoadType.Streaming;
+            ai.defaultSampleSettings = settings;
+            ai.SaveAndReimport();
+        }
+        var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(MusicPath);
+        if (clip == null) { Debug.LogError("[Roomie] Нет " + MusicPath); return; }
+        var oldMusic = GameObject.Find("Music");
+        if (oldMusic != null) Object.DestroyImmediate(oldMusic);
+        var music = new GameObject("Music");
+        var source = music.AddComponent<AudioSource>();
+        source.clip = clip;
+        source.playOnAwake = false;
+        music.AddComponent<BackgroundMusic>();
+        Debug.Log("[Roomie] Добавлена фоновая музыка");
     }
 
     // ---------- Панда ----------
@@ -399,7 +433,7 @@ public static class SetupRoomie
         canvas.renderMode = RenderMode.WorldSpace;
         canvas.worldCamera = cam;
         var rect = go.GetComponent<RectTransform>();
-        rect.sizeDelta = new Vector2(320, 230);
+        rect.sizeDelta = new Vector2(320, 290);
         if (left != null) go.transform.SetParent(left, false);
         rect.localPosition = new Vector3(0f, 0.07f, 0.03f);
         rect.localRotation = Quaternion.Euler(35f, 0f, 0f);
@@ -416,7 +450,17 @@ public static class SetupRoomie
         var status = Label(go.transform, "Status", font, 20, new Vector2(0, -70), new Vector2(300, 28), Color.white);
         var places = Label(go.transform, "Places", font, 16, new Vector2(0, -96), new Vector2(300, 24), new Color(1f, 1f, 1f, 0.7f));
 
+        // Кнопка «Выход» — нажимается лучом правого контроллера
+        go.AddComponent<UnityEngine.XR.Interaction.Toolkit.UI.TrackedDeviceGraphicRaycaster>();
+        var quit = Child(go.transform, "QuitButton", new Vector2(0, -128), new Vector2(150, 34)).gameObject;
+        var quitImage = quit.AddComponent<Image>();
+        quitImage.sprite = sprite; quitImage.type = Image.Type.Sliced; quitImage.color = new Color(0.75f, 0.3f, 0.25f);
+        var quitButton = quit.AddComponent<Button>();
+        var quitText = Label(quit.transform, "Text", font, 20, Vector2.zero, new Vector2(150, 34), Color.white);
+        quitText.text = "Выход";
+
         var panel = go.AddComponent<NeedsPanel>();
+        UnityEditor.Events.UnityEventTools.AddPersistentListener(quitButton.onClick, panel.QuitGame);
         Set(panel, "needs", needs);
         Set(panel, "panda", brain);
         Set(panel, "room", room);

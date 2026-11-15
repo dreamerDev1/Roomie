@@ -170,7 +170,7 @@ PlayerSettings:
   androidMaxAspectRatio: 2.4
   androidMinAspectRatio: 1
   applicationIdentifier:
-    Android: com.yanabystrova.roomie
+    Android: com.yanabystrova.roomiemr
     Standalone: com.unity.template.mr
   buildNumber:
     Standalone: 0

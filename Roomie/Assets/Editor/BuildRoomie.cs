@@ -26,7 +26,7 @@ public static class BuildRoomie
             EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
 
         PlayerSettings.productName = "Roomie";
-        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.yanabystrova.roomie");
+        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.yanabystrova.roomiemr");
 
         string dir = Path.GetFullPath(Path.Combine(Application.dataPath, "../Builds"));
         Directory.CreateDirectory(dir);

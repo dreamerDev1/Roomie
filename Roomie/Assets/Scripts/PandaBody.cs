@@ -6,6 +6,7 @@ using UnityEngine;
 //   (порядок «ЛЗ → ЛП → ПЗ → ПП», так ходят малые панды по земле).
 // - Встать на задние лапы: просто убираем наклон (модель изначально стоит).
 // - Сесть и есть: бёдра вперёд, тело опускается на пол, передние лапы держат стебель бамбука.
+// - Спать клубком: лёжа на животе, лапы поджаты, спина дугой, голова лежит на хвосте, хвост обнимает тело.
 // Сначала PandaFace делает милое лицо, затем здесь ставится поза, в конце тело «опускается» на пол.
 [DefaultExecutionOrder(100)]
 public class PandaBody : MonoBehaviour
@@ -15,6 +16,10 @@ public class PandaBody : MonoBehaviour
     [SerializeField] private float stepAngle = 22f;     // размах шага
     [SerializeField] private float stepLift = 28f;      // насколько сгибается лапа, когда её переносят
     [SerializeField] private float blendSpeed = 2.5f;   // как быстро меняется поза (в долях за секунду)
+
+    [Header("Сон клубком")]
+    [SerializeField] private float curlAngle = 32f;     // изгиб спины вбок на каждый позвонок, градусов
+    [SerializeField] private float tailWrap = 50f;      // насколько хвост заворачивается вокруг тела (на каждый сегмент)
 
     [Header("Бамбук в лапах")]
     [SerializeField] private Transform heldFood;
@@ -28,8 +33,9 @@ public class PandaBody : MonoBehaviour
     [HideInInspector] public float tailWag;        // виляет хвостом
     [HideInInspector] public float hold;           // держит бамбук
     [HideInInspector] public float foodLeft = 1f;  // сколько осталось бамбука в лапах
+    [HideInInspector] public float curl;           // спит клубком
     [HideInInspector] public float speed;          // скорость ходьбы, м/с
-    [HideInInspector] public bool grounded = true; // ставить на пол (во сне — нет)
+    [HideInInspector] public bool grounded = true; // ставить на пол
 
     private class Bone
     {
@@ -42,9 +48,10 @@ public class PandaBody : MonoBehaviour
     private Transform _visual;
     private PandaFace _face;
     private Bone _hips, _neck, _tail, _handL, _handR, _thighL, _thighR, _calfL, _calfR;
+    private Bone _spine, _spine1, _tail1, _tail2;
     private Bone[] _own;
     private Transform _head, _armL, _armR, _foreL, _foreR, _footL, _footR, _fingerL, _fingerR;
-    private float _hipHeight, _footClear, _q, _s, _a, _d, _c, _w, _h, _gait, _phase;
+    private float _hipHeight, _footClear, _q, _s, _a, _d, _c, _w, _h, _z, _gait, _phase;
 
     private void Start()
     {
@@ -56,7 +63,9 @@ public class PandaBody : MonoBehaviour
         _thighL = Own("Bip001_L_Thigh"); _thighR = Own("Bip001_R_Thigh");
         _calfL = Own("Bip001_L_Calf"); _calfR = Own("Bip001_R_Calf");
         _handL = Own("Bip001_L_Hand"); _handR = Own("Bip001_R_Hand");
-        _own = new[] { _hips, _neck, _tail, _thighL, _thighR, _calfL, _calfR, _handL, _handR };
+        _spine = Own("Bip001_Spine"); _spine1 = Own("Bip001_Spine1");
+        _tail1 = Own("Bip001_Tail1"); _tail2 = Own("Bip001_Tail2");
+        _own = new[] { _hips, _neck, _tail, _thighL, _thighR, _calfL, _calfR, _handL, _handR, _spine, _spine1, _tail1, _tail2 };
 
         _head = Find("Bip001_Head");
         _armL = Find("Bip001_L_UpperArm"); _armR = Find("Bip001_R_UpperArm");
@@ -87,6 +96,7 @@ public class PandaBody : MonoBehaviour
         _c = Mathf.MoveTowards(_c, chew, k * 2f);
         _w = Mathf.MoveTowards(_w, tailWag, k * 2f);
         _h = Mathf.MoveTowards(_h, hold, k * 2f);
+        _z = Mathf.MoveTowards(_z, curl, k * 0.6f);   // в клубок сворачивается не спеша
         _gait = Mathf.MoveTowards(_gait, Mathf.Clamp01(speed / 0.15f), Time.deltaTime * 4f);
 
         // Частота шагов под скорость: за время опоры лапа проходит назад 2·L·sin(размаха)
@@ -96,7 +106,7 @@ public class PandaBody : MonoBehaviour
 
         if (debugPose)
         {
-            _q = _dq; _s = _ds; _a = _da; _gait = _dg; _phase = _dp; _h = _dh;
+            _q = _dq; _s = _ds; _a = _da; _gait = _dg; _phase = _dp; _h = _dh; _z = _dz;
             _d = _c = _w = 0f;
             foodLeft = 1f;
             grounded = true;
@@ -106,18 +116,18 @@ public class PandaBody : MonoBehaviour
 
     // Зафиксировать позу (для снимков из редактора): пока debugPose включён, PandaBrain на позу не влияет
     [HideInInspector] public bool debugPose;
-    private float _dq, _ds, _da, _dg, _dp, _dh;
+    private float _dq, _ds, _da, _dg, _dp, _dh, _dz;
 
-    public void PoseNow(float q, float s, float a, float gait, float phase, float h)
+    public void PoseNow(float q, float s, float a, float gait, float phase, float h, float z = 0f)
     {
         debugPose = true;
-        _dq = q; _ds = s; _da = a; _dg = gait; _dp = phase; _dh = h;
+        _dq = q; _ds = s; _da = a; _dg = gait; _dp = phase; _dh = h; _dz = z;
     }
 
     private void Pose()
     {
         foreach (var b in _own) b?.Reset();
-        if (_face != null) _face.Apply();   // лицо, голова, опущенные руки
+        if (_face != null) { _face.eyesClosed = _z > 0.5f; _face.Apply(); }   // лицо, голова, опущенные руки
 
         Vector3 up = _visual.up, fwd = _visual.forward, right = _visual.right;
         float t = Time.time;
@@ -158,10 +168,35 @@ public class PandaBody : MonoBehaviour
             }
         }
 
+        // ---------- Спит клубком ----------
+        if (_z > 0.001f)
+        {
+            // лапы поджаты под живот
+            Rotate(_thighL.t, Pitch(-70f * _z, right)); Rotate(_thighR.t, Pitch(-70f * _z, right));
+            Rotate(_calfL.t, Pitch(120f * _z, right)); Rotate(_calfR.t, Pitch(120f * _z, right));
+            foreach (var (arm, fore, hand) in new[] { (_armL, _foreL, _handL.t), (_armR, _foreR, _handR.t) })
+            {
+                Vector3 outward = Side(arm) * right;
+                Aim(arm, fore, fwd * 0.6f - up * 0.5f + outward * 0.1f, _z);
+                Aim(fore, hand, fwd - up * 0.1f - outward * 0.25f, _z);
+            }
+            // спина дугой вбок, голова заворачивается к хвосту
+            Quaternion bend = Quaternion.AngleAxis(curlAngle * _z, up);
+            Rotate(_spine?.t, bend);
+            Rotate(_spine1?.t, bend);
+            Rotate(_neck.t, Quaternion.AngleAxis(curlAngle * 1.3f * _z, up));
+            // хвост ложится на пол и обнимает тело с той же стороны, куда смотрит голова
+            Quaternion wrap = Quaternion.AngleAxis(-tailWrap * _z, up);
+            Rotate(_tail?.t, Pitch(-55f * _z, right) * wrap);   // вниз, к полу
+            Rotate(_tail1?.t, wrap);
+            Rotate(_tail2?.t, wrap);
+        }
+
         // ---------- Голова и хвост ----------
-        float nod = _d * (25f + Mathf.Sin(t * 5f) * 6f) + _c * (10f + Mathf.Sin(t * 11f) * 5f) + _s * 15f - (1f - _q) * (1f - _s) * 10f * _a;
-        Rotate(_head, Pitch(-p * 0.45f + nod, right));
-        if (_tail != null && _w > 0.001f) Rotate(_tail.t, Quaternion.AngleAxis(Mathf.Sin(t * 12f) * 25f * _w, up));
+        float nod = _z * 35f + _d * (25f + Mathf.Sin(t * 5f) * 6f) + _c * (10f + Mathf.Sin(t * 11f) * 5f) + _s * 15f - (1f - _q) * (1f - _s) * 10f * _a;
+        Vector3 headRight = Quaternion.AngleAxis(curlAngle * 3.3f * _z, up) * right;   // во сне голова повёрнута вбок
+        Rotate(_head, Pitch(-p * 0.45f + nod, headRight));
+        if (_tail != null && _w > 0.001f && _z < 0.5f) Rotate(_tail.t, Quaternion.AngleAxis(Mathf.Sin(t * 12f) * 25f * _w, up));
 
         // Переваливание с боку на бок при ходьбе (у малой панды короткие передние лапы — она косолапит)
         Rotate(_hips.t, Quaternion.AngleAxis(Mathf.Sin(_phase * Mathf.PI * 4f) * 3f * _gait * _q, fwd));
@@ -208,7 +243,14 @@ public class PandaBody : MonoBehaviour
         need = Mathf.Max(need, _footClear - Height(_footR.position));
         need = Mathf.Max(need, _hipHeight * 0.23f - Height(_calfL.t.position));
         need = Mathf.Max(need, _hipHeight * 0.23f - Height(_calfR.t.position));
-        if (_q > 0.3f)
+        if (_z > 0.3f)
+        {
+            // лёжа: таз, грудь и голова не проваливаются в пол
+            need = Mathf.Max(need, _hipHeight * 0.30f - Height(_hips.t.position));
+            if (_spine1 != null) need = Mathf.Max(need, _hipHeight * 0.30f - Height(_spine1.t.position));
+            need = Mathf.Max(need, _hipHeight * 0.22f - Height(_head.position));
+        }
+        else if (_q > 0.3f)
         {
             need = Mathf.Max(need, _hipHeight * 0.18f - Height(_fingerL.position));
             need = Mathf.Max(need, _hipHeight * 0.18f - Height(_fingerR.position));

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.XR.OpenXR.Input;
@@ -6,6 +7,7 @@ using UnityEngine.XR.OpenXR.Input;
 //   Правый курок — положить бамбук туда, куда показывает луч на полу.
 //   Кнопка A, когда луч на панде, или погладить её контроллером рукой — панда радуется.
 //   Кнопка B — позвать панду к себе.
+//   Левый курок, положив левый контроллер на стол или кровать, — отметить мебель (ещё раз там же — убрать отметку).
 public class PlayerInteraction : MonoBehaviour
 {
     [SerializeField] private Transform rightHand;     // Right Controller из XR Origin
@@ -21,7 +23,9 @@ public class PlayerInteraction : MonoBehaviour
     [SerializeField] private float petCooldown = 1.2f;
 
     // Кнопки контроллеров через Input System (работает с OpenXR на Quest)
-    private InputAction _trigger, _buttonA, _buttonB, _hapticRight, _hapticLeft;
+    private InputAction _trigger, _leftTrigger, _buttonA, _buttonB, _hapticRight, _hapticLeft;
+    private readonly List<GameObject> _markViews = new List<GameObject>();
+    private int _shownMarks = -1;
     private Collider _pandaCollider;
     private Vector3 _lastRight, _lastLeft;
     private float _petTimer;
@@ -29,6 +33,7 @@ public class PlayerInteraction : MonoBehaviour
     private void Awake()
     {
         _trigger = new InputAction("Trigger", InputActionType.Button, "<XRController>{RightHand}/triggerPressed");
+        _leftTrigger = new InputAction("LeftTrigger", InputActionType.Button, "<XRController>{LeftHand}/triggerPressed");
         _buttonA = new InputAction("A", InputActionType.Button, "<XRController>{RightHand}/primaryButton");
         _buttonB = new InputAction("B", InputActionType.Button, "<XRController>{RightHand}/secondaryButton");
         _hapticRight = new InputAction("HapticRight", InputActionType.PassThrough, "<XRController>{RightHand}/haptic");
@@ -37,12 +42,12 @@ public class PlayerInteraction : MonoBehaviour
 
     private void OnEnable()
     {
-        _trigger.Enable(); _buttonA.Enable(); _buttonB.Enable(); _hapticRight.Enable(); _hapticLeft.Enable();
+        _trigger.Enable(); _leftTrigger.Enable(); _buttonA.Enable(); _buttonB.Enable(); _hapticRight.Enable(); _hapticLeft.Enable();
     }
 
     private void OnDisable()
     {
-        _trigger.Disable(); _buttonA.Disable(); _buttonB.Disable(); _hapticRight.Disable(); _hapticLeft.Disable();
+        _trigger.Disable(); _leftTrigger.Disable(); _buttonA.Disable(); _buttonB.Disable(); _hapticRight.Disable(); _hapticLeft.Disable();
     }
 
     private void Start()
@@ -86,8 +91,29 @@ public class PlayerInteraction : MonoBehaviour
         if (_buttonA.WasPressedThisFrame() && onPanda) Pet(_hapticRight);
         if (_buttonB.WasPressedThisFrame()) { panda.OnCalled(); Buzz(_hapticRight); }
 
+        // Отметка мебели: низ контроллера лежит на поверхности (~3 см ниже его центра)
+        if (_leftTrigger.WasPressedThisFrame() && leftHand != null && room.ToggleMark(leftHand.position + Vector3.down * 0.03f))
+            Buzz(_hapticLeft);
+        if (_shownMarks != room.Marks.Count) ShowMarks();
+
         CheckStroke(rightHand, ref _lastRight, _hapticRight);
         CheckStroke(leftHand, ref _lastLeft, _hapticLeft);
+    }
+
+    // Отметки мебели — такие же кружки, как прицел, только побольше
+    private void ShowMarks()
+    {
+        foreach (var v in _markViews) Destroy(v);
+        _markViews.Clear();
+        foreach (var m in room.Marks)
+        {
+            var v = Instantiate(reticle.gameObject, m + Vector3.up * 0.005f, Quaternion.identity);
+            v.name = "Mark";
+            v.transform.localScale = new Vector3(0.3f, 0.002f, 0.3f);
+            v.SetActive(true);
+            _markViews.Add(v);
+        }
+        _shownMarks = room.Marks.Count;
     }
 
     // Погладить рукой: контроллер рядом с пандой и движется

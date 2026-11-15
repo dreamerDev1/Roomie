@@ -4,7 +4,7 @@ using UnityEditor;
 using UnityEngine;
 
 // Tools → Roomie → Snapshot Panda: в режиме Play снимает панду (морду и в полный рост) в файлы Builds/panda_*.png.
-// Tools → Roomie → Snapshot Poses: снимки поз — на четырёх лапах, шаг, сидит с бамбуком, стоит (Builds/pose_*.png).
+// Tools → Roomie → Snapshot Poses: снимки поз — на четырёх лапах, шаг, сидит с бамбуком, стоит, спит клубком (Builds/pose_*.png).
 public static class PandaSnapshot
 {
     [MenuItem("Tools/Roomie/Snapshot Panda")]
@@ -39,10 +39,10 @@ public static class PandaSnapshot
     }
 
     // Позы снимаем по одной: ставим позу, ждём пару кадров (кожа модели пересчитывается раз в кадр), снимаем
-    static readonly (string name, float q, float s, float a, float gait, float phase, float h)[] PoseList =
+    static readonly (string name, float q, float s, float a, float gait, float phase, float h, float z)[] PoseList =
     {
-        ("quad", 1, 0, 0, 0, 0, 0), ("walk1", 1, 0, 0, 1, 0.1f, 0), ("walk2", 1, 0, 0, 1, 0.6f, 0),
-        ("sit", 0, 1, 0, 0, 0, 1), ("stand", 0, 0, 1, 0, 0, 0),
+        ("quad", 1, 0, 0, 0, 0, 0, 0), ("walk1", 1, 0, 0, 1, 0.1f, 0, 0), ("walk2", 1, 0, 0, 1, 0.6f, 0, 0),
+        ("sit", 0, 1, 0, 0, 0, 1, 0), ("stand", 0, 0, 1, 0, 0, 0, 0), ("sleep", 1, 0, 0, 0, 0, 0, 1),
     };
     static PandaBody _body;
     static int _step, _frame;
@@ -62,7 +62,7 @@ public static class PandaSnapshot
     static void StartPose()
     {
         var p = PoseList[_step];
-        _body.PoseNow(p.q, p.s, p.a, p.gait, p.phase, p.h);
+        _body.PoseNow(p.q, p.s, p.a, p.gait, p.phase, p.h, p.z);
         _frame = Time.frameCount;
     }
 

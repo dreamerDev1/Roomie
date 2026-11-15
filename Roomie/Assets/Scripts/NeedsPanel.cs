@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 // Модуль «Интерфейс»: маленькая панель над левым контроллером, как часы на руке.
-// Три шкалы (сытость, настроение, энергия), что сейчас делает панда и сколько мест она нашла.
+// Три шкалы (сытость, настроение, энергия), что сейчас делает панда, сколько мест она нашла, и кнопка выхода из игры.
 public class NeedsPanel : MonoBehaviour
 {
     [SerializeField] private PandaNeeds needs;
@@ -21,7 +21,18 @@ public class NeedsPanel : MonoBehaviour
         status.text = panda.Status;
         int total = room.Places.Count;
         places.text = room.Ready
-            ? (room.HasRoom ? $"Найдено мест: {save.Stats.discovered.Count} из {total}" : "Скан комнаты не найден — гуляем рядом")
+            ? (room.HasRoom ? $"Найдено мест: {save.Stats.discovered.Count} из {total}, залезть можно: {room.Places.FindAll(p => p.CanJump).Count}"
+                            : $"Без скана. Отмечено мебели: {room.Marks.Count} (левый курок)")
             : "Ищем комнату…";
+    }
+
+    // Кнопка «Выход»: сохраняем прогресс и закрываем игру
+    public void QuitGame()
+    {
+        save.Save();
+        Application.Quit();
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#endif
     }
 }

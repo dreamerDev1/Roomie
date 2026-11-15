@@ -61,6 +61,7 @@ public class PandaFace : MonoBehaviour
     }
 
     [HideInInspector] public bool drivenByBody;   // если есть PandaBody, лицо ставит он (сначала лицо, потом поза тела)
+    [HideInInspector] public bool eyesClosed;     // спит — глаза закрыты
 
     private void LateUpdate()
     {
@@ -108,7 +109,7 @@ public class PandaFace : MonoBehaviour
 
         // Глаза: шире и крупнее, иногда моргают
         if (blink && Application.isPlaying) UpdateBlink();
-        float open = lidOpen - _blink * 0.35f;
+        float open = lidOpen - (eyesClosed ? 1f : _blink) * 0.35f;
         Lift(_lidTopL, up * open * unit);
         Lift(_lidTopR, up * open * unit);
         Lift(_lidBotL, -up * lidOpen * 0.5f * unit);
