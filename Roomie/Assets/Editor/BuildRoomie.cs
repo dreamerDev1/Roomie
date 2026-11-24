@@ -27,6 +27,8 @@ public static class BuildRoomie
 
         PlayerSettings.productName = "Roomie";
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.yanabystrova.roomiemr");
+        // Для магазина Meta каждый загружаемый APK должен иметь новый номер версии
+        if (!run) PlayerSettings.Android.bundleVersionCode++;
 
         string dir = Path.GetFullPath(Path.Combine(Application.dataPath, "../Builds"));
         Directory.CreateDirectory(dir);
@@ -40,7 +42,7 @@ public static class BuildRoomie
         var report = BuildPipeline.BuildPlayer(options);
         var s = report.summary;
         if (s.result == BuildResult.Succeeded)
-            Debug.Log($"[Roomie] Готово за {s.totalTime.TotalMinutes:F1} мин: {options.locationPathName} ({s.totalSize / (1024 * 1024)} МБ)");
+            Debug.Log($"[Roomie] Готово за {s.totalTime.TotalMinutes:F1} мин: {options.locationPathName}, версия {PlayerSettings.Android.bundleVersionCode}");
         else
             Debug.LogError($"[Roomie] Сборка не удалась: {s.result}, ошибок {s.totalErrors}");
     }

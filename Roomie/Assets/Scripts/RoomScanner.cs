@@ -41,7 +41,7 @@ public class RoomScanner : MonoBehaviour
     private ARPlane _floor;
     private float _timer;
     private bool _scanning;       // сканеры включены (разрешение получено)
-    private bool _asked, _askedSpaceSetup;
+    private bool _asked, _askedSpaceSetup, _rescan;
     private readonly HashSet<string> _logged = new HashSet<string>();
 
     // Ручные отметки мебели: точки на верхней поверхности стола / кровати
@@ -111,10 +111,20 @@ public class RoomScanner : MonoBehaviour
         Debug.Log("[Roomie] Разрешение на скан комнаты есть, ищем пол и мебель");
     }
 
+    // Кнопка «Скан комнаты» на панели: открыть Space Setup в любой момент
+    public void ScanRoom()
+    {
+        _askedSpaceSetup = true;
+        _rescan = true;
+        RequestSpaceSetup();
+    }
+
     // Вернулись в игру после Space Setup — перезапускаем сканеры, чтобы они подхватили новый скан
     private void OnApplicationFocus(bool focus)
     {
-        if (!focus || !_askedSpaceSetup || HasRoom || !_scanning) return;
+        if (!focus || !_scanning) return;
+        if (!_rescan && !(_askedSpaceSetup && !HasRoom)) return;
+        _rescan = false;
         if (_planes != null) { _planes.enabled = false; _planes.enabled = true; }
         if (_boxes != null) { _boxes.enabled = false; _boxes.enabled = true; }
     }

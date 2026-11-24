@@ -450,16 +450,13 @@ public static class SetupRoomie
         var status = Label(go.transform, "Status", font, 20, new Vector2(0, -70), new Vector2(300, 28), Color.white);
         var places = Label(go.transform, "Places", font, 16, new Vector2(0, -96), new Vector2(300, 24), new Color(1f, 1f, 1f, 0.7f));
 
-        // Кнопка «Выход» — нажимается лучом правого контроллера
+        // Кнопки «Скан комнаты» и «Выход» — нажимаются лучом правого контроллера или рукой
         go.AddComponent<UnityEngine.XR.Interaction.Toolkit.UI.TrackedDeviceGraphicRaycaster>();
-        var quit = Child(go.transform, "QuitButton", new Vector2(0, -128), new Vector2(150, 34)).gameObject;
-        var quitImage = quit.AddComponent<Image>();
-        quitImage.sprite = sprite; quitImage.type = Image.Type.Sliced; quitImage.color = new Color(0.75f, 0.3f, 0.25f);
-        var quitButton = quit.AddComponent<Button>();
-        var quitText = Label(quit.transform, "Text", font, 20, Vector2.zero, new Vector2(150, 34), Color.white);
-        quitText.text = "Выход";
+        var scanButton = PanelButton(go.transform, "ScanButton", "Скан комнаты", font, sprite, -76, new Color(0.3f, 0.55f, 0.4f));
+        var quitButton = PanelButton(go.transform, "QuitButton", "Выход", font, sprite, 76, new Color(0.75f, 0.3f, 0.25f));
 
         var panel = go.AddComponent<NeedsPanel>();
+        UnityEditor.Events.UnityEventTools.AddPersistentListener(scanButton.onClick, room.ScanRoom);
         UnityEditor.Events.UnityEventTools.AddPersistentListener(quitButton.onClick, panel.QuitGame);
         Set(panel, "needs", needs);
         Set(panel, "panda", brain);
@@ -470,6 +467,16 @@ public static class SetupRoomie
         Set(panel, "energyBar", energy);
         Set(panel, "status", status);
         Set(panel, "places", places);
+    }
+
+    static Button PanelButton(Transform parent, string name, string text, Font font, Sprite sprite, float x, Color color)
+    {
+        var go = Child(parent, name, new Vector2(x, -128), new Vector2(140, 34)).gameObject;
+        var image = go.AddComponent<Image>();
+        image.sprite = sprite; image.type = Image.Type.Sliced; image.color = color;
+        var label = Label(go.transform, "Text", font, 18, Vector2.zero, new Vector2(140, 34), Color.white);
+        label.text = text;
+        return go.AddComponent<Button>();
     }
 
     static Image Bar(Transform parent, string name, Font font, Sprite sprite, float y, Color color)
