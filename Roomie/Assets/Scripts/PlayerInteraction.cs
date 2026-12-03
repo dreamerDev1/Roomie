@@ -4,30 +4,22 @@ using UnityEngine.InputSystem;
 using UnityEngine.XR.Hands;
 using UnityEngine.XR.OpenXR.Input;
 
-// Модуль «Взаимодействие»: контроллеры Quest 3.
-//   Правый курок — положить бамбук туда, куда показывает луч на полу.
-//   Кнопка A, когда луч на панде, или погладить её контроллером рукой — панда радуется.
-//   Кнопка B — позвать панду к себе.
-//   Левый курок, положив левый контроллер на стол или кровать, — отметить мебель (ещё раз там же — убрать отметку).
-// Без контроллеров, руками:
-//   Щипок правой рукой (свести большой и указательный) — как правый курок / кнопка A: бамбук на пол или погладить панду лучом.
-//   Провести ладонью по панде — погладить.  Поднять руку над головой — позвать панду.
-//   Положить левую ладонь на стол и сделать щипок левой рукой — отметить мебель.
+
 public class PlayerInteraction : MonoBehaviour
 {
-    [SerializeField] private Transform rightHand;     // Right Controller из XR Origin
-    [SerializeField] private Transform leftHand;      // Left Controller
+    [SerializeField] private Transform rightHand;     
+    [SerializeField] private Transform leftHand;      
     [SerializeField] private RoomScanner room;
     [SerializeField] private PandaBrain panda;
     [SerializeField] private FoodBowl bowl;
     [SerializeField] private SaveSystem save;
-    [SerializeField] private Transform reticle;       // кружок на полу, куда ляжет бамбук
+    [SerializeField] private Transform reticle;       
 
     [Header("Поглаживание рукой")]
     [SerializeField] private float petDistance = 0.25f;
     [SerializeField] private float petCooldown = 1.2f;
 
-    // Кнопки контроллеров через Input System (работает с OpenXR на Quest)
+    
     private InputAction _trigger, _leftTrigger, _buttonA, _buttonB, _hapticRight, _hapticLeft;
     private readonly List<GameObject> _markViews = new List<GameObject>();
     private int _shownMarks = -1;
@@ -42,7 +34,7 @@ public class PlayerInteraction : MonoBehaviour
     private Vector3 _lastPalmL;
     private float _raiseTimer, _callTimer;
 
-    // Панель состояний: висит на левом контроллере, а без контроллера — над левой рукой
+    
     private Transform _panel, _panelHome;
     private Vector3 _panelPos;
     private Quaternion _panelRot;
@@ -72,8 +64,7 @@ public class PlayerInteraction : MonoBehaviour
         _pandaCollider = panda.GetComponentInChildren<Collider>(true);
         if (Camera.main != null) _head = Camera.main.transform;
 
-        // Когда берёшь руки вместо контроллеров, Quest выключает объект контроллера вместе с панелью —
-        // поэтому отцепляем панель и двигаем её сами
+       
         var needsPanel = FindAnyObjectByType<NeedsPanel>(FindObjectsInactive.Include);
         if (needsPanel != null)
         {
@@ -106,7 +97,7 @@ public class PlayerInteraction : MonoBehaviour
         _handL.Update();
         if (rightHand == null || !room.Ready) { reticle.gameObject.SetActive(false); return; }
 
-        // Луч: от правого контроллера, а если видна правая рука — от плеча через ладонь
+        
         Vector3 origin = rightHand.position;
         Vector3 dir = rightHand.forward;
         if (_handR.Tracked && _head != null)
@@ -124,7 +115,7 @@ public class PlayerInteraction : MonoBehaviour
         if (!onPanda && floor.Raycast(new Ray(origin, dir), out float floorDist) && floorDist < 6f)
         {
             floorPoint = origin + dir * floorDist;
-            // Пол виден, если до него ничего не загораживает (мебель, стена)
+            
             bool blocked = hitSomething && hit.distance < floorDist - 0.05f && hit.normal.y < 0.7f;
             onFloor = !blocked && room.IsInside(floorPoint);
         }
@@ -145,10 +136,10 @@ public class PlayerInteraction : MonoBehaviour
         if (_buttonB.WasPressedThisFrame()) { panda.OnCalled(); Buzz(_hapticRight); }
         CheckRaisedHand();
 
-        // Отметка мебели: низ контроллера лежит на поверхности (~3 см ниже его центра)
+        
         if (_leftTrigger.WasPressedThisFrame() && leftHand != null && room.ToggleMark(leftHand.position + Vector3.down * 0.03f))
             Buzz(_hapticLeft);
-        // Рукой: левая ладонь лежит на поверхности (почти не двигается) + щипок левой рукой
+        
         if (_handL.Tracked)
         {
             float palmSpeed = (_handL.Palm - _lastPalmL).magnitude / Mathf.Max(Time.deltaTime, 0.001f);
@@ -162,7 +153,7 @@ public class PlayerInteraction : MonoBehaviour
             CheckStroke(_handL.Tracked ? _handL.Palm : leftHand.position, ref _lastLeft, _hapticLeft);
     }
 
-    // Рука поднята над головой больше полсекунды — зовём панду
+    
     private void CheckRaisedHand()
     {
         if (_head == null) return;
@@ -177,7 +168,7 @@ public class PlayerInteraction : MonoBehaviour
         }
     }
 
-    // Отметки мебели — такие же кружки, как прицел, только побольше
+   
     private void ShowMarks()
     {
         foreach (var v in _markViews) Destroy(v);
@@ -193,7 +184,6 @@ public class PlayerInteraction : MonoBehaviour
         _shownMarks = room.Marks.Count;
     }
 
-    // Погладить: контроллер или ладонь рядом с пандой и движется
     private void CheckStroke(Vector3 p, ref Vector3 last, InputAction haptic)
     {
         if (_pandaCollider == null || !_pandaCollider.enabled) return;

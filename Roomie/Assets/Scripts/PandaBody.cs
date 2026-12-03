@@ -1,41 +1,34 @@
 using UnityEngine;
 
-// Поза и походка панды без готовых анимаций: кости скелета Bip001 поворачиваются кодом каждый кадр.
-// - На четырёх лапах: тело наклоняется вперёд, задние лапы и голова поворачиваются обратно, передние смотрят в пол.
-// - Шаг как у настоящей малой панды: задняя лапа, затем передняя с той же стороны, потом другая сторона
-//   (порядок «ЛЗ → ЛП → ПЗ → ПП», так ходят малые панды по земле).
-// - Встать на задние лапы: просто убираем наклон (модель изначально стоит).
-// - Сесть и есть: бёдра вперёд, тело опускается на пол, передние лапы держат стебель бамбука.
-// - Спать клубком: лёжа на животе, лапы поджаты, спина дугой, голова лежит на хвосте, хвост обнимает тело.
-// Сначала PandaFace делает милое лицо, затем здесь ставится поза, в конце тело «опускается» на пол.
+
 [DefaultExecutionOrder(100)]
 public class PandaBody : MonoBehaviour
 {
     [Header("Поза на четырёх лапах")]
-    [SerializeField] private float bodyPitch = 87f;     // наклон корпуса вперёд, градусов
-    [SerializeField] private float stepAngle = 22f;     // размах шага
-    [SerializeField] private float stepLift = 28f;      // насколько сгибается лапа, когда её переносят
-    [SerializeField] private float blendSpeed = 2.5f;   // как быстро меняется поза (в долях за секунду)
+    [SerializeField] private float bodyPitch = 87f;    
+    [SerializeField] private float stepAngle = 22f;     
+    [SerializeField] private float stepLift = 28f;     
+    [SerializeField] private float blendSpeed = 2.5f;   
 
     [Header("Сон клубком")]
-    [SerializeField] private float curlAngle = 32f;     // изгиб спины вбок на каждый позвонок, градусов
-    [SerializeField] private float tailWrap = 50f;      // насколько хвост заворачивается вокруг тела (на каждый сегмент)
+    [SerializeField] private float curlAngle = 32f;     
+    [SerializeField] private float tailWrap = 50f;     
 
     [Header("Бамбук в лапах")]
     [SerializeField] private Transform heldFood;
 
-    // Что телу делать — задаёт PandaBrain (значения 0..1, переходы плавные)
-    [HideInInspector] public float quad = 1f;      // 1 — на четырёх лапах, 0 — стоит на задних
-    [HideInInspector] public float sit;            // сидит
-    [HideInInspector] public float armsUp;         // тянет лапки вперёд (стоя)
-    [HideInInspector] public float headDown;       // нюхает пол
-    [HideInInspector] public float chew;           // жуёт
-    [HideInInspector] public float tailWag;        // виляет хвостом
-    [HideInInspector] public float hold;           // держит бамбук
-    [HideInInspector] public float foodLeft = 1f;  // сколько осталось бамбука в лапах
-    [HideInInspector] public float curl;           // спит клубком
-    [HideInInspector] public float speed;          // скорость ходьбы, м/с
-    [HideInInspector] public bool grounded = true; // ставить на пол
+   
+    [HideInInspector] public float quad = 1f;      
+    [HideInInspector] public float sit;            
+    [HideInInspector] public float armsUp;        
+    [HideInInspector] public float headDown;       
+    [HideInInspector] public float chew;           
+    [HideInInspector] public float tailWag;        
+    [HideInInspector] public float hold;           
+    [HideInInspector] public float foodLeft = 1f;  
+    [HideInInspector] public float curl;          
+    [HideInInspector] public float speed;        
+    [HideInInspector] public bool grounded = true; 
 
     private class Bone
     {
@@ -96,10 +89,10 @@ public class PandaBody : MonoBehaviour
         _c = Mathf.MoveTowards(_c, chew, k * 2f);
         _w = Mathf.MoveTowards(_w, tailWag, k * 2f);
         _h = Mathf.MoveTowards(_h, hold, k * 2f);
-        _z = Mathf.MoveTowards(_z, curl, k * 0.6f);   // в клубок сворачивается не спеша
+        _z = Mathf.MoveTowards(_z, curl, k * 0.6f);   
         _gait = Mathf.MoveTowards(_gait, Mathf.Clamp01(speed / 0.15f), Time.deltaTime * 4f);
 
-        // Частота шагов под скорость: за время опоры лапа проходит назад 2·L·sin(размаха)
+        
         float legLength = _hipHeight - _footClear;
         float stride = 2f * legLength * Mathf.Sin(stepAngle * Mathf.Deg2Rad) / 0.6f;
         if (stride > 0.001f) _phase = Mathf.Repeat(_phase + Time.deltaTime * Mathf.Min(speed / stride, 3.5f), 1f);
@@ -114,7 +107,7 @@ public class PandaBody : MonoBehaviour
         Pose();
     }
 
-    // Зафиксировать позу (для снимков из редактора): пока debugPose включён, PandaBrain на позу не влияет
+    
     [HideInInspector] public bool debugPose;
     private float _dq, _ds, _da, _dg, _dp, _dh, _dz;
 
@@ -127,26 +120,26 @@ public class PandaBody : MonoBehaviour
     private void Pose()
     {
         foreach (var b in _own) b?.Reset();
-        if (_face != null) { _face.eyesClosed = _z > 0.5f; _face.Apply(); }   // лицо, голова, опущенные руки
+        if (_face != null) { _face.eyesClosed = _z > 0.5f; _face.Apply(); }   
 
         Vector3 up = _visual.up, fwd = _visual.forward, right = _visual.right;
         float t = Time.time;
 
-        // ---------- На четырёх лапах ----------
+        
         float p = bodyPitch * _q;
         Rotate(_hips.t, Pitch(p, right));
-        Leg(_thighL.t, _calfL.t, -p, 0.00f, right);     // ЛЗ
-        Leg(_thighR.t, _calfR.t, -p, 0.50f, right);     // ПЗ
+        Leg(_thighL.t, _calfL.t, -p, 0.00f, right);     
+        Leg(_thighR.t, _calfR.t, -p, 0.50f, right);     
         Rotate(_neck.t, Pitch(-p * 0.35f, right));
         if (_tail != null) Rotate(_tail.t, Pitch(-p * 0.6f, right));
 
         if (_q > 0.001f)
         {
-            Arm(_armL, _foreL, _handL.t, _fingerL, 0.25f, up, fwd, right);   // ЛП
-            Arm(_armR, _foreR, _handR.t, _fingerR, 0.75f, up, fwd, right);   // ПП
+            Arm(_armL, _foreL, _handL.t, _fingerL, 0.25f, up, fwd, right);   
+            Arm(_armR, _foreR, _handR.t, _fingerR, 0.75f, up, fwd, right);   
         }
 
-        // ---------- Сидит ----------
+       
         if (_s > 0.001f)
         {
             Rotate(_thighL.t, Pitch(-75f * _s, right)); Rotate(_thighR.t, Pitch(-75f * _s, right));
@@ -156,7 +149,7 @@ public class PandaBody : MonoBehaviour
             HoldArms(_armR, _foreR, Side(_armR) * right, up, fwd, _s);
         }
 
-        // ---------- Стоит и тянет лапки ----------
+        
         float reach = _a * (1f - _q) * (1f - _s);
         if (reach > 0.001f)
         {
@@ -168,10 +161,10 @@ public class PandaBody : MonoBehaviour
             }
         }
 
-        // ---------- Спит клубком ----------
+        
         if (_z > 0.001f)
         {
-            // лапы поджаты под живот
+            
             Rotate(_thighL.t, Pitch(-70f * _z, right)); Rotate(_thighR.t, Pitch(-70f * _z, right));
             Rotate(_calfL.t, Pitch(120f * _z, right)); Rotate(_calfR.t, Pitch(120f * _z, right));
             foreach (var (arm, fore, hand) in new[] { (_armL, _foreL, _handL.t), (_armR, _foreR, _handR.t) })
@@ -180,32 +173,32 @@ public class PandaBody : MonoBehaviour
                 Aim(arm, fore, fwd * 0.6f - up * 0.5f + outward * 0.1f, _z);
                 Aim(fore, hand, fwd - up * 0.1f - outward * 0.25f, _z);
             }
-            // спина дугой вбок, голова заворачивается к хвосту
+            
             Quaternion bend = Quaternion.AngleAxis(curlAngle * _z, up);
             Rotate(_spine?.t, bend);
             Rotate(_spine1?.t, bend);
             Rotate(_neck.t, Quaternion.AngleAxis(curlAngle * 1.3f * _z, up));
-            // хвост ложится на пол и обнимает тело с той же стороны, куда смотрит голова
+            
             Quaternion wrap = Quaternion.AngleAxis(-tailWrap * _z, up);
-            Rotate(_tail?.t, Pitch(-55f * _z, right) * wrap);   // вниз, к полу
+            Rotate(_tail?.t, Pitch(-55f * _z, right) * wrap);   
             Rotate(_tail1?.t, wrap);
             Rotate(_tail2?.t, wrap);
         }
 
-        // ---------- Голова и хвост ----------
+        
         float nod = _z * 35f + _d * (25f + Mathf.Sin(t * 5f) * 6f) + _c * (10f + Mathf.Sin(t * 11f) * 5f) + _s * 15f - (1f - _q) * (1f - _s) * 10f * _a;
-        Vector3 headRight = Quaternion.AngleAxis(curlAngle * 3.3f * _z, up) * right;   // во сне голова повёрнута вбок
+        Vector3 headRight = Quaternion.AngleAxis(curlAngle * 3.3f * _z, up) * right;   
         Rotate(_head, Pitch(-p * 0.45f + nod, headRight));
         if (_tail != null && _w > 0.001f && _z < 0.5f) Rotate(_tail.t, Quaternion.AngleAxis(Mathf.Sin(t * 12f) * 25f * _w, up));
 
-        // Переваливание с боку на бок при ходьбе (у малой панды короткие передние лапы — она косолапит)
+        
         Rotate(_hips.t, Quaternion.AngleAxis(Mathf.Sin(_phase * Mathf.PI * 4f) * 3f * _gait * _q, fwd));
 
         if (grounded) Ground(up);
         PlaceFood(up, fwd, right);
     }
 
-    // Задняя лапа: поворот бедра против наклона тела + шаг; когда лапа идёт вперёд, она сгибается и приподнимается
+    
     private void Leg(Transform thigh, Transform calf, float counterPitch, float phaseOffset, Vector3 right)
     {
         float a = 2f * Mathf.PI * (_phase - phaseOffset);
@@ -215,7 +208,7 @@ public class PandaBody : MonoBehaviour
         Rotate(calf, Pitch(stepLift * lift, right));
     }
 
-    // Передняя лапа: прямо вниз к полу (чуть в стороны и вперёд), плюс шаг
+    
     private void Arm(Transform arm, Transform fore, Transform hand, Transform finger, float phaseOffset, Vector3 up, Vector3 fwd, Vector3 right)
     {
         float a = 2f * Mathf.PI * (_phase - phaseOffset);
@@ -232,10 +225,10 @@ public class PandaBody : MonoBehaviour
     private void HoldArms(Transform arm, Transform fore, Vector3 outward, Vector3 up, Vector3 fwd, float w)
     {
         Aim(arm, fore, outward * 0.2f + fwd - up * 0.45f, w);
-        Aim(fore, fore == _foreL ? _handL.t : _handR.t, -outward * 0.6f + fwd * 0.5f + up * 0.55f, w);   // лапки сходятся у рта
+        Aim(fore, fore == _foreL ? _handL.t : _handR.t, -outward * 0.6f + fwd * 0.5f + up * 0.55f, w);   
     }
 
-    // Опускаем/поднимаем всё тело так, чтобы самая нижняя точка (лапа или колено) встала на пол
+    
     private void Ground(Vector3 up)
     {
         float need = float.MinValue;
@@ -245,7 +238,7 @@ public class PandaBody : MonoBehaviour
         need = Mathf.Max(need, _hipHeight * 0.23f - Height(_calfR.t.position));
         if (_z > 0.3f)
         {
-            // лёжа: таз, грудь и голова не проваливаются в пол
+            
             need = Mathf.Max(need, _hipHeight * 0.30f - Height(_hips.t.position));
             if (_spine1 != null) need = Mathf.Max(need, _hipHeight * 0.30f - Height(_spine1.t.position));
             need = Mathf.Max(need, _hipHeight * 0.22f - Height(_head.position));
@@ -258,14 +251,14 @@ public class PandaBody : MonoBehaviour
         _hips.t.position += up * need;
     }
 
-    // Стебель бамбука между передними лапами, верхушкой ко рту
+    
     private void PlaceFood(Vector3 up, Vector3 fwd, Vector3 right)
     {
         if (heldFood == null) return;
         bool show = _h > 0.5f && foodLeft > 0.02f;
         if (heldFood.gameObject.activeSelf != show) heldFood.gameObject.SetActive(show);
         if (!show) return;
-        // держит наискосок, как кукурузу: листья в сторону, чтобы не закрывали мордочку
+        
         Vector3 mid = (_handL.t.position + _handR.t.position) * 0.5f;
         Vector3 axis = (up * 0.6f + right * 0.65f + fwd * 0.3f).normalized;
         float scale = Mathf.Lerp(0.5f, 1f, foodLeft);
@@ -274,7 +267,7 @@ public class PandaBody : MonoBehaviour
         heldFood.localScale = Vector3.one * scale;
     }
 
-    // ---------- Вспомогательное ----------
+    
 
     private static Quaternion Pitch(float degrees, Vector3 right) => Quaternion.AngleAxis(degrees, right);
 
@@ -283,7 +276,7 @@ public class PandaBody : MonoBehaviour
         if (bone != null) bone.rotation = worldRotation * bone.rotation;
     }
 
-    // Повернуть кость так, чтобы она (направление к дочерней кости) смотрела в target; w — сила 0..1
+    
     private static void Aim(Transform bone, Transform child, Vector3 target, float w)
     {
         if (bone == null || child == null || w <= 0.001f) return;
@@ -293,7 +286,7 @@ public class PandaBody : MonoBehaviour
         bone.rotation = Quaternion.Slerp(Quaternion.identity, q, w) * bone.rotation;
     }
 
-    // +1 — кость справа от панды, -1 — слева
+    
     private float Side(Transform bone) => Mathf.Sign(Vector3.Dot(bone.position - _hips.t.position, _visual.right));
 
     private float Height(Vector3 p) => Vector3.Dot(p - _visual.position, _visual.up);

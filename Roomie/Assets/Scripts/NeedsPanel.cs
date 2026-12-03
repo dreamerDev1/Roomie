@@ -1,8 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-// Модуль «Интерфейс»: маленькая панель над левым контроллером, как часы на руке.
-// Три шкалы (сытость, настроение, энергия), что сейчас делает панда, сколько мест она нашла, и кнопка выхода из игры.
+
 public class NeedsPanel : MonoBehaviour
 {
     [SerializeField] private PandaNeeds needs;
@@ -26,7 +25,7 @@ public class NeedsPanel : MonoBehaviour
             : "Ищем комнату…";
     }
 
-    // Кнопка «Выход»: сохраняем прогресс и закрываем игру
+ 
     public void QuitGame()
     {
         save.Save();

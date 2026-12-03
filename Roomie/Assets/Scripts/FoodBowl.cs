@@ -1,9 +1,9 @@
 using UnityEngine;
 
-// Бамбук для панды. Игрок кладёт его на пол курком, панда подходит, садится и ест (кучка уменьшается).
+
 public class FoodBowl : MonoBehaviour
 {
-    [SerializeField] private GameObject food;     // кучка бамбука (уменьшается, пока панда ест)
+    [SerializeField] private GameObject food;    
 
     public float Amount { get; private set; }
     public bool HasFood => gameObject.activeSelf && Amount > 0.01f;

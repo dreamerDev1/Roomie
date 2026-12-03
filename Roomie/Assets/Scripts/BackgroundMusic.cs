@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// Фоновая мелодия игры: играет по кругу, тихо нарастает при старте.
+
 [RequireComponent(typeof(AudioSource))]
 public class BackgroundMusic : MonoBehaviour
 {
@@ -13,7 +13,7 @@ public class BackgroundMusic : MonoBehaviour
     {
         _source = GetComponent<AudioSource>();
         _source.loop = true;
-        _source.spatialBlend = 0f;   // звучит одинаково, куда бы игрок ни повернулся
+        _source.spatialBlend = 0f;   
         _source.volume = 0f;
         if (_source.clip != null) _source.Play();
     }

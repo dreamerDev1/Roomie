@@ -3,14 +3,13 @@ using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.XR.Hands;
 
-// Руки без контроллеров (отслеживание рук Quest через XR Hands):
-// где ладонь и сведены ли большой и указательный пальцы («щипок»).
+
 public class HandInput
 {
-    public bool Tracked;          // рука видна шлему
-    public Vector3 Palm;          // центр ладони в мире
-    public bool Pinch;            // пальцы сведены
-    public bool PinchStarted;     // свели пальцы в этом кадре
+    public bool Tracked;          
+    public Vector3 Palm;          
+    public bool Pinch;           
+    public bool PinchStarted;    
 
     private readonly Handedness _side;
     private static XRHandSubsystem _hands;
@@ -48,12 +47,12 @@ public class HandInput
         Tracked = true;
         Palm = palm;
         float gap = Vector3.Distance(thumb, index);
-        bool now = Pinch ? gap < 0.04f : gap < 0.02f;   // запас, чтобы щипок не «дребезжал»
+        bool now = Pinch ? gap < 0.04f : gap < 0.02f;   
         PinchStarted = now && !Pinch;
         Pinch = now;
     }
 
-    // Суставы приходят относительно XR Origin — переводим в мировые координаты
+
     private static bool Joint(XRHand hand, XRHandJointID id, out Vector3 position)
     {
         position = default;

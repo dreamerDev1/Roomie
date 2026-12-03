@@ -1,8 +1,6 @@
 using UnityEngine;
 
-// Пушистость: поверх модели панды рисуется несколько «слоёв» шерсти (шейдер Roomie/FurShell).
-// Слои — копии той же модели со скелетом, поэтому шерсть двигается вместе с пандой.
-// furMesh готовит редактор (SetupRoomie): без усов, глаз и зубов, с координатами позы покоя для рисунка волосков.
+
 public class PandaFur : MonoBehaviour
 {
     [SerializeField] private Shader furShader;
@@ -10,13 +8,13 @@ public class PandaFur : MonoBehaviour
     [SerializeField] private Texture2D furMask;
     [SerializeField] private Mesh furMesh;
     [SerializeField] private int shells = 12;
-    [SerializeField] private float furLength = 0.007f;  // м, длина шерсти
-    [SerializeField] private float density = 380f;     // волосков на размер модели
+    [SerializeField] private float furLength = 0.007f; 
+    [SerializeField] private float density = 380f;     
     [SerializeField] private float thickness = 0.9f;
 
     private readonly System.Collections.Generic.List<(SkinnedMeshRenderer source, SkinnedMeshRenderer shell)> _shells = new();
 
-    // Слои видны только вместе с самой моделью (панда появляется не сразу)
+    
     private void LateUpdate()
     {
         foreach (var (source, shell) in _shells) shell.enabled = source.enabled;
@@ -64,7 +62,7 @@ public class PandaFur : MonoBehaviour
         }
     }
 
-    // Копия модели без усов, глаз и зубов: на них шерсть не нужна (у тонких усов слои выглядят как лесенка)
+    
     private static Mesh WithoutBareParts(SkinnedMeshRenderer source)
     {
         var mesh = source.sharedMesh;
@@ -95,8 +93,7 @@ public class PandaFur : MonoBehaviour
         return copy;
     }
 
-    // Рисунок волосков привязан к позе покоя модели (UV2 — точка, UV3 — нормаль), а не к развёртке текстуры:
-    // так волоски не вытягиваются в полосы там, где развёртка растянута, и не «плывут», когда лапы двигаются
+    
     public static void AddRestCoords(Mesh mesh)
     {
         var verts = mesh.vertices;

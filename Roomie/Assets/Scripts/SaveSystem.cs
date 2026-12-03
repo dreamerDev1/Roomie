@@ -3,8 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 
-// Модуль «Сохранение и статистика»: состояние панды и статистика хранятся в JSON-файле на шлеме.
-// При следующем запуске панда помнит, какие места уже нашла, и немного проголодалась, пока тебя не было.
+
 public class SaveSystem : MonoBehaviour
 {
     [Serializable]
@@ -62,7 +61,6 @@ public class SaveSystem : MonoBehaviour
         catch (Exception e) { Debug.LogWarning("[Roomie] Не удалось сохранить: " + e.Message); }
     }
 
-    // Шлем снят или приложение свёрнуто — сохраняем сразу
     private void OnApplicationPause(bool paused) { if (paused) Save(); }
     private void OnApplicationQuit() => Save();
 }

@@ -1,8 +1,7 @@
 using System;
 using UnityEngine;
 
-// Модуль «Потребности»: три шкалы панды от 0 до 1.
-// Со временем сытость и энергия падают, настроение медленно портится, если панду не гладят.
+
 public class PandaNeeds : MonoBehaviour
 {
     [Header("Сколько минут шкала падает от 1 до 0")]
@@ -11,11 +10,11 @@ public class PandaNeeds : MonoBehaviour
     [SerializeField] private float energyMinutes = 12f;
 
     [Header("Сон")]
-    [SerializeField] private float sleepRestoreMinutes = 1.5f;   // за сколько сон восстанавливает энергию
+    [SerializeField] private float sleepRestoreMinutes = 1.5f;   
 
-    public float Fullness { get; private set; } = 0.8f;   // сытость
-    public float Mood { get; private set; } = 0.8f;       // настроение
-    public float Energy { get; private set; } = 0.8f;     // энергия
+    public float Fullness { get; private set; } = 0.8f;   
+    public float Mood { get; private set; } = 0.8f;       
+    public float Energy { get; private set; } = 0.8f;     
     public bool Sleeping { get; set; }
 
     public bool Hungry => Fullness < 0.35f;
@@ -26,7 +25,7 @@ public class PandaNeeds : MonoBehaviour
 
     public void Load(float fullness, float mood, float energy, double minutesAway)
     {
-        // Пока игрока не было, панда немного проголодалась, но не до нуля
+        
         float away = (float)Math.Min(minutesAway, 60.0);
         Fullness = Mathf.Max(0.2f, fullness - away / (hungerMinutes * 6f));
         Mood = Mathf.Max(0.3f, mood - away / (moodMinutes * 6f));
