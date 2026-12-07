@@ -104,3 +104,22 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 **/[Aa]ssets/[Ss]ceneDependencyCache*
+
+# Roomie: local Unity files and coursework artifacts
+/Roomie/Library/
+/Roomie/Temp/
+/Roomie/UserSettings/
+/Roomie/Logs/
+/Roomie/obj/
+/Roomie/.vs/
+/Roomie/Build/
+/Roomie/Builds/
+/make_zip.txt
+/*.zip
+/Backup_*/
+/Roomie/*.apk
+/Roomie/*.aab
+/*.keystore
+/*.jks
+/Roomie/*.keystore
+/Roomie/*.jks
